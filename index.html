@@ -75,6 +75,34 @@ body.ger .lista{column-count:2}
 @media (max-width:1760px){ .lista.c3,.lista.c4{column-count:2} }
 @media (max-width:1150px){ .lista.c2,.lista.c3,.lista.c4{column-count:1} }
 @media (max-width:620px){ .num{font-size:32px} .linha{grid-template-columns:88px 1fr 92px 100px} .loja span{display:none} }
+/* 29.3: KDS — abas PREPARO / PRONTOS, busca pelo numero e arrastar o pedido para o lado */
+.cab .visKds{display:inline-flex;margin:0 8px 0 6px;border:1px solid #555;border-radius:8px;overflow:hidden;cursor:pointer;user-select:none;vertical-align:middle}
+.cab .visKds .op{padding:4px 10px;font-size:14px;font-weight:bold;color:#777;background:#161616;white-space:nowrap}
+.cab .visKds .op i{font-style:normal;margin-left:3px}
+.cab .visKds .op.on{color:#000;background:#ffd400}
+.cab .visKds .op.pr.on{color:#fff;background:#27ae60}
+@keyframes kdsChama{0%,100%{background:#161616;color:#777}50%{background:#ffd400;color:#000}}
+.cab .visKds .op.chama{animation:kdsChama 1s steps(1,end) infinite}
+.cab .btBusca{display:inline-block;margin-left:2px;padding:4px 12px;border:1px solid #555;border-radius:8px;background:#161616;color:#ddd;font-size:14px;font-weight:bold;cursor:pointer;vertical-align:middle;white-space:nowrap}
+.cab .btBusca.on{background:#3a7bd5;border-color:#3a7bd5;color:#fff}
+body.kds .linha{touch-action:pan-y;position:relative}
+.linha.pegou{z-index:3;border-color:#ffd400;box-shadow:0 8px 26px rgba(0,0,0,.85);cursor:grabbing}
+.linha.pegou::after{content:attr(data-dica);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:#bbb;border:1px solid #555;border-radius:8px;padding:6px 14px;font-size:17px;font-weight:bold;white-space:nowrap;pointer-events:none}
+.linha.pegou.solta{border-color:#27ae60}.linha.pegou.solta::after{background:#27ae60;border-color:#27ae60;color:#fff}
+.linha.volta{transition:transform .18s ease-out}
+.linha.vai{transition:transform .16s ease-in,opacity .16s ease-in;opacity:0}
+.bt.pronto.loc{background:#14532d;border:2px dashed #5fd38d;padding:7px 0}
+#kdsTeclado{position:fixed;right:12px;bottom:12px;z-index:4;width:min(292px,86vw);background:#111;border:1px solid #444;border-radius:14px;padding:10px;box-shadow:0 10px 34px rgba(0,0,0,.85)}
+#kdsTeclado .visor{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;margin-bottom:8px;padding:5px 10px;background:#000;border:1px solid #333;border-radius:8px}
+#kdsTeclado .visor .dig{font-family:Consolas,Menlo,'Roboto Mono',monospace;font-size:26px;font-weight:bold;color:#ffd400;white-space:nowrap}
+#kdsTeclado .visor small{font-size:13px;color:#999;white-space:nowrap}
+#kdsTeclado .teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#kdsTeclado button{font-family:inherit;font-size:28px;font-weight:bold;padding:11px 0;border-radius:10px;border:1px solid #444;background:#1c1c1c;color:#fff;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#kdsTeclado button:active{background:#3a3a3a}
+#kdsTeclado button.ap{color:#ffb4b4}#kdsTeclado button.ok{font-size:20px;background:#3a7bd5;border-color:#3a7bd5}
+#kdsAviso{position:fixed;left:12px;bottom:12px;z-index:4;display:flex;align-items:center;gap:14px;background:#14532d;color:#fff;border:1px solid #5fd38d;border-radius:10px;padding:10px 14px;font-size:17px;font-weight:bold;box-shadow:0 8px 26px rgba(0,0,0,.8)}
+#kdsAviso b{background:#fff;color:#14532d;border-radius:6px;padding:4px 12px;cursor:pointer}
+body.kds .cab small{white-space:nowrap}
 /* tela de configuracao */
 #config{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:5}
 #config[hidden],[hidden]{display:none!important}
@@ -586,13 +614,14 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     var soPizza = horaSoPizza();
     Object.keys(estado.pedidos).forEach(function (n) {
       var r = estado.pedidos[n];
+      if (KDS && buscaKds) { if (kdsCasaBusca(r)) lista.push(r); return; }   // 29.3: a busca olha TODOS os pedidos que o painel ainda guarda (qualquer loja, qualquer etapa)
       // DIA ligado no Gestor: o KDS mostra todos os pedidos; a Tela de Entregadores so entrega iFood, sempre
       var filtraIfood = !TELA_GER && (TELA_ENT || (!estado.dia && estado.so !== 0));   // 26.4: a Gerencia ve tudo
       if (filtraIfood && r.md === 'propria') return;
       if (!TELA_GER && foraDoFiltroLoja(r.l)) return;   // 23.4/26.0: depois das 16h so pizzaria; no KDS vale o botao Almoco/Pizza
       var fora = (r.e === 'rota' || r.e === 'fim' || r.e === 'cancelado');
       if (r.e === 'rota' || r.e === 'fim') return;   // saiu para entrega: some na hora
-      if (!TELA_ENT && !TELA_GER && r.e === 'pronto') return;      // KDS: marcou PRONTO = some na hora (a cozinha ja acabou); a Gerencia mostra
+      if (KDS && (visaoKds === 'prontos') !== kdsEhPronto(r)) return;   // 29.3: KDS: pronto (no Gestor, ou arrastado aqui) sai do PREPARO e aparece na aba PRONTOS; a Gerencia mostra tudo
       if (TELA_ENT && r.mb) return;                   // 24.2: cliente Motoboy/Motogirl nao aparece na Tela de Entregadores
       if (TELA_GER && (fora || r.z)) return;   // 27.4: a Gerencia nao esmaece — saiu/sumiu/cancelou = some na hora
       if (fora && ag - (r.m || 0) > 90000) return;
@@ -604,9 +633,247 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     if (TELA_ENT) lista.sort(function (a, b) { var pa = a.e === 'pronto' ? 0 : 1, pb = b.e === 'pronto' ? 0 : 1; if (pa !== pb) return pa - pb; if (!pa) return (a.f || 0) - (b.f || 0); return 0; });
     // 27.9: KDS da cozinha — os pedidos do SITE (Cardapio Web) ficam juntos no topo, sempre; entre eles e entre os demais vale a ordem de chegada
     if (!TELA_ENT && !TELA_GER) lista.sort(function (a, b) { return (b.cw ? 1 : 0) - (a.cw ? 1 : 0); });
+    if (KDS && buscaKds) lista.sort(function (a, b) { return (b.a || b.i || 0) - (a.a || a.i || 0); });   // 29.3: na busca, o mais recente primeiro
     return lista;
   }
   var ultimoHtml = '';
+  // ---------------------------------------------------------------
+  // 29.3 (Breno, 17/11): KDS com abas PREPARO / PRONTOS, BUSCA pelo
+  // numero e ARRASTAR o pedido para o lado.
+  //  - segurar e arrastar um pedido para o lado (dedo ou mouse) tira o
+  //    pedido da tela de preparo e o leva para a tela PRONTOS. Vale SO
+  //    NESTE APARELHO: nada e marcado no Gestor do iFood e as outras
+  //    telas nao mudam. Na tela PRONTOS, arrastar de novo devolve o
+  //    pedido ao preparo.
+  //  - a tela PRONTOS mostra tambem o que o Gestor ja marcou como
+  //    pronto (antes esses pedidos so sumiam do KDS).
+  //  - a busca (botao 🔎, teclado de numeros) acha pelo numero qualquer
+  //    pedido que o painel ainda guarda: em preparo, pronto ou que ja saiu.
+  // So no KDS; a Tela de Entregadores e o KDS Gerencia nao mudam.
+  // ---------------------------------------------------------------
+  var KDS = !TELA_ENT && !TELA_GER;
+  var LS_KDS_PRONTOS = 'painelNoite.kdsProntos';
+  var kdsProntos = {};          // numero do pedido -> quando foi arrastado para PRONTOS neste aparelho (hora do PC)
+  try { var kpSalvo = JSON.parse(lsGet(LS_KDS_PRONTOS) || 'null'); if (kpSalvo && typeof kpSalvo === 'object') kdsProntos = kpSalvo; } catch (e) {}
+  var visaoKds = 'preparo';     // 'preparo' | 'prontos'
+  var buscaKds = '';            // os numeros digitados na busca
+  var tecladoKds = false;       // o teclado de numeros esta aberto?
+  var kdsMexeuEm = 0;           // ultimo toque na tela (para voltar sozinho ao preparo)
+  var kdsArrasto = null;        // o arrasto em andamento
+  var kdsForaDesde = 0;         // desde quando a tela NAO esta no preparo (para chamar a atencao se chegar pedido novo)
+  function kdsSalvarProntos() { lsSet(LS_KDS_PRONTOS, JSON.stringify(kdsProntos)); }
+  function kdsArrastado(r) {
+    var t = kdsProntos[r.n];
+    return !!t && t >= (r.i || r.a || 0) - 60000;   // marca mais velha que o pedido = era de outro pedido com o mesmo numero
+  }
+  function kdsEhPronto(r) { return r.e === 'pronto' || kdsArrastado(r); }
+  function kdsNumeroDe(r) { return String(r.d || r.n || ''); }
+  function kdsCasaBusca(r) {
+    var alvo = buscaKds.replace(/\D/g, '');
+    if (!alvo || !r) return false;
+    return kdsNumeroDe(r).replace(/\D/g, '').indexOf(alvo) >= 0 || String(r.n || '').replace(/\D/g, '').indexOf(alvo) >= 0;
+  }
+  function kdsContar() {
+    var c = { preparo: 0, prontos: 0, novos: 0 };
+    Object.keys(estado.pedidos).forEach(function (n) {
+      var r = estado.pedidos[n];
+      if (!r || r.z || r.e === 'rota' || r.e === 'fim' || r.e === 'cancelado') return;
+      if (estado.so !== 0 && !estado.dia && r.md === 'propria') return;
+      if (foraDoFiltroLoja(r.l)) return;
+      if (kdsEhPronto(r)) c.prontos++;
+      else { c.preparo++; if (kdsForaDesde && (r.i || r.a || 0) > kdsForaDesde) c.novos++; }
+    });
+    return c;
+  }
+  function kdsLimparProntos() {
+    var mudou = false;
+    Object.keys(kdsProntos).forEach(function (n) {
+      var r = estado.pedidos[n];
+      if (!r || !kdsArrastado(r)) { delete kdsProntos[n]; mudou = true; }
+    });
+    if (mudou) kdsSalvarProntos();
+  }
+  function kdsRedesenhar() { ultimoHtml = ''; try { desenhar(); } catch (e) {} }
+  function kdsMarcarFora() {
+    var fora = visaoKds !== 'preparo' || !!buscaKds;
+    if (fora && !kdsForaDesde) kdsForaDesde = agoraPC();
+    if (!fora) kdsForaDesde = 0;
+  }
+  function kdsVer(v) {
+    visaoKds = v === 'prontos' ? 'prontos' : 'preparo';
+    buscaKds = ''; kdsTeclado(false); kdsMarcarFora(); kdsRedesenhar();
+  }
+  function kdsAbas(c) {
+    var noPreparo = visaoKds === 'preparo' && !buscaKds, noProntos = visaoKds === 'prontos' && !buscaKds;
+    return '<span class="visKds" title="toque para trocar de tela">' +
+      '<span class="op' + (noPreparo ? ' on' : (c.novos ? ' chama' : '')) + '" data-v="preparo">🔥 PREPARO <i>' + c.preparo + '</i></span>' +
+      '<span class="op pr' + (noProntos ? ' on' : '') + '" data-v="prontos">✅ PRONTOS <i>' + c.prontos + '</i></span></span>' +
+      '<span class="btBusca' + ((buscaKds || tecladoKds) ? ' on' : '') + '" title="buscar um pedido pelo número">' + (buscaKds ? '🔎 ' + esc(buscaKds) + ' &nbsp;✕' : '🔎 BUSCAR') + '</span>';
+  }
+  // o teclado de numeros da busca (no tablet nao depende do teclado do sistema)
+  var elTeclado = null;
+  function kdsTeclado(abrir) {
+    tecladoKds = !!abrir;
+    if (!elTeclado) {
+      if (!tecladoKds) return;
+      elTeclado = document.createElement('div');
+      elTeclado.id = 'kdsTeclado';
+      elTeclado.innerHTML = '<div class="visor"><span class="dig"></span><small></small></div><div class="teclas">' +
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (d) { return '<button type="button" data-k="' + d + '">' + d + '</button>'; }).join('') +
+        '<button type="button" class="ap" data-k="ap" title="apagar">⌫</button><button type="button" data-k="0">0</button><button type="button" class="ok" data-k="ok" title="esconder o teclado">OK</button></div>';
+      elTeclado.addEventListener('click', function (ev) {
+        var t = ev.target;
+        while (t && t !== elTeclado && !(t.getAttribute && t.getAttribute('data-k'))) t = t.parentNode;
+        if (t && t !== elTeclado) kdsTecla(t.getAttribute('data-k'));
+      });
+      document.body.appendChild(elTeclado);
+    }
+    elTeclado.hidden = !tecladoKds;
+    kdsVisor();
+  }
+  function kdsVisor() {
+    if (!elTeclado) return;
+    elTeclado.querySelector('.dig').textContent = buscaKds || 'número';
+    var n = buscaKds ? listaVisivel().length : -1;
+    elTeclado.querySelector('small').textContent = n < 0 ? 'digite o número do pedido' : (n === 1 ? '1 pedido' : n + ' pedidos');
+  }
+  // 'fe' = limpa a busca e fecha | 'ok' = esconde o teclado e deixa o resultado | 'ap' = apaga | 0-9
+  function kdsTecla(k) {
+    kdsMexeuEm = Date.now();
+    if (k === 'fe') { buscaKds = ''; kdsTeclado(false); kdsMarcarFora(); kdsRedesenhar(); return; }
+    if (k === 'ok') { kdsTeclado(false); kdsMarcarFora(); kdsRedesenhar(); return; }
+    if (k === 'ap') buscaKds = buscaKds.slice(0, -1);
+    else if (/^\d$/.test(k) && buscaKds.length < 6) buscaKds += k;
+    kdsMarcarFora(); kdsRedesenhar(); kdsVisor();
+  }
+  // o aviso do canto, com DESFAZER (um arrasto sem querer volta com um toque)
+  var elAviso = null, kdsAvisoTimer = 0;
+  function kdsAviso(txt, desfazer) {
+    if (!elAviso) {
+      elAviso = document.createElement('div');
+      elAviso.id = 'kdsAviso';
+      elAviso.addEventListener('click', function (ev) {
+        if (!ev.target || ev.target.tagName !== 'B' || !elAviso.__desfazer) return;
+        var f = elAviso.__desfazer; elAviso.__desfazer = null; elAviso.hidden = true; f();
+      });
+      document.body.appendChild(elAviso);
+    }
+    elAviso.innerHTML = '<span>' + esc(txt) + '</span>' + (desfazer ? '<b>DESFAZER</b>' : '');
+    elAviso.__desfazer = desfazer || null;
+    elAviso.hidden = false;
+    clearTimeout(kdsAvisoTimer);
+    kdsAvisoTimer = setTimeout(function () { if (elAviso) elAviso.hidden = true; }, 6000);
+  }
+  // ARRASTAR: segurar (0,28 s) e arrastar, ou arrastar direto para o lado. Rolar a tela para cima/baixo continua normal.
+  function kdsLinhaDe(alvo) {
+    var t = alvo;
+    while (t && t !== elTela) { if (t.classList && t.classList.contains('linha')) return t; t = t.parentNode; }
+    return null;
+  }
+  // o que o arrasto deste cartao faz: 'pronto' (vai para PRONTOS), 'volta' (volta ao preparo),
+  // 'ifood' (nao sai do lugar: ja esta pronto no Gestor) ou '' (nao arrasta)
+  function kdsAcaoDoArrasto(n) {
+    var r = estado.pedidos[n];
+    if (!KDS || buscaKds || !r || r.z) return '';
+    if (visaoKds === 'preparo') return (r.e === 'preparo' && !kdsArrastado(r)) ? 'pronto' : '';
+    if (r.e === 'pronto') return 'ifood';
+    return (r.e === 'preparo' && kdsArrastado(r)) ? 'volta' : '';
+  }
+  function kdsPegar() {
+    var a = kdsArrasto;
+    if (!a || a.ativo) return;
+    clearTimeout(a.pega);
+    if (!document.body.contains(a.li)) {   // a tela foi redesenhada enquanto o dedo segurava: pega o cartao novo do mesmo pedido
+      var novo = null, ls = elTela.querySelectorAll('.linha');
+      for (var i = 0; i < ls.length; i++) { if (ls[i].getAttribute('data-n') === a.n) { novo = ls[i]; break; } }
+      if (!novo) { kdsArrasto = null; return; }
+      a.li = novo;
+    }
+    a.ativo = true;
+    a.li.classList.add('pegou');
+    a.li.setAttribute('data-dica', a.acao === 'pronto' ? '⇆ arraste para o lado: PRONTOS' : (a.acao === 'volta' ? '⇆ arraste para o lado: volta ao PREPARO' : 'já está pronto no iFood'));
+    try { a.li.setPointerCapture(a.id); } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  }
+  function kdsSoltar(valer) {
+    var a = kdsArrasto;
+    if (!a) return;
+    clearTimeout(a.pega);
+    if (!a.ativo) { kdsArrasto = null; return; }
+    if (a.soltando) return;
+    a.soltando = true;
+    var li = a.li, passou = !!valer && a.acao !== 'ifood' && Math.abs(a.dx) >= a.limiar;
+    try { li.releasePointerCapture(a.id); } catch (e) {}
+    if (passou) {
+      li.classList.add('vai');
+      li.style.transform = 'translateX(' + (a.dx > 0 ? 110 : -110) + '%)';
+      setTimeout(function () {
+        var r = estado.pedidos[a.n], num = r ? kdsNumeroDe(r) : a.n;
+        if (a.acao === 'pronto') {
+          kdsProntos[a.n] = agoraPC(); kdsSalvarProntos();
+          kdsAviso('Pedido ' + num + ' → PRONTOS', function () { delete kdsProntos[a.n]; kdsSalvarProntos(); kdsRedesenhar(); });
+        } else {
+          var era = kdsProntos[a.n];
+          delete kdsProntos[a.n]; kdsSalvarProntos();
+          kdsAviso('Pedido ' + num + ' voltou para o PREPARO', function () { kdsProntos[a.n] = era || agoraPC(); kdsSalvarProntos(); kdsRedesenhar(); });
+        }
+        kdsArrasto = null;
+        kdsRedesenhar();
+      }, 170);
+    } else {
+      li.classList.remove('solta'); li.classList.add('volta'); li.style.transform = '';
+      setTimeout(function () {
+        try { li.classList.remove('pegou'); li.classList.remove('volta'); li.removeAttribute('data-dica'); } catch (e) {}
+        if (kdsArrasto === a) kdsArrasto = null;
+        kdsRedesenhar();
+      }, 200);
+    }
+  }
+  function kdsLigarToque() {
+    elTela.addEventListener('pointerdown', function (ev) {
+      kdsMexeuEm = Date.now();
+      if (kdsArrasto || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      var li = kdsLinhaDe(ev.target);
+      if (!li) return;
+      var n = li.getAttribute('data-n'), acao = kdsAcaoDoArrasto(n);
+      if (!acao) return;
+      var larg = li.getBoundingClientRect().width;
+      kdsArrasto = { id: ev.pointerId, li: li, n: n, acao: acao, x0: ev.clientX, y0: ev.clientY, dx: 0, ativo: false, soltando: false, limiar: Math.max(80, Math.min(220, larg * 0.3)) };
+      kdsArrasto.pega = setTimeout(kdsPegar, 280);   // segurou sem mexer: pegou o cartao
+    });
+    elTela.addEventListener('pointermove', function (ev) {
+      var a = kdsArrasto;
+      if (!a || ev.pointerId !== a.id || a.soltando) return;
+      var dx = ev.clientX - a.x0, dy = ev.clientY - a.y0;
+      if (!a.ativo) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) { kdsSoltar(false); return; }   // esta rolando a tela para cima/baixo
+        if (Math.abs(dx) > 16 && Math.abs(dx) > 2 * Math.abs(dy)) kdsPegar(); else return;      // arrasto claro para o lado tambem pega, sem esperar
+        if (!kdsArrasto || !a.ativo) return;
+      }
+      a.dx = dx;
+      a.li.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+      a.li.classList.toggle('solta', a.acao !== 'ifood' && Math.abs(dx) >= a.limiar);
+      try { ev.preventDefault(); } catch (e) {}
+    });
+    elTela.addEventListener('pointerup', function (ev) { if (kdsArrasto && ev.pointerId === kdsArrasto.id) kdsSoltar(true); });
+    elTela.addEventListener('pointercancel', function (ev) { if (kdsArrasto && ev.pointerId === kdsArrasto.id) kdsSoltar(false); });
+    elTela.addEventListener('dragstart', function (ev) { try { ev.preventDefault(); } catch (e) {} });
+    // teclado de verdade (KDS aberto num computador): os numeros buscam, Esc limpa
+    document.addEventListener('keydown', function (ev) {
+      if (!elConfig.hidden || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (/^\d$/.test(ev.key)) { if (!tecladoKds) kdsTeclado(true); kdsTecla(ev.key); }
+      else if (ev.key === 'Backspace' && buscaKds) kdsTecla('ap');
+      else if (ev.key === 'Enter' && tecladoKds) kdsTecla('ok');
+      else if (ev.key === 'Escape' && (buscaKds || tecladoKds)) kdsTecla('fe');
+    });
+    // esquecida fora do preparo, a tela volta sozinha: busca depois de 1 min sem toque, PRONTOS depois de 2 min
+    setInterval(function () {
+      if (kdsArrasto) return;
+      var parado = Date.now() - kdsMexeuEm;
+      if ((buscaKds || tecladoKds) && parado > 60000) kdsTecla('fe');
+      else if (visaoKds === 'prontos' && parado > 120000) kdsVer('preparo');
+    }, 1000);
+  }
   var abertos = {};   // pedidos expandidos (toque na linha)
   // LIGACOES DOS PEDIDOS AGRUPADOS (Tela de Entregadores)
   // ------------------------------------------------------------------
@@ -806,6 +1073,8 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     var hora = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     // o PC manda um sinal a cada 5 min enquanto ha pedido na cozinha
     var semPC = estado.ultimoPC ? Math.round((agoraPC() - estado.ultimoPC) / 60000) : null;
+    var contK = KDS ? kdsContar() : null;   // 29.3
+    if (contK) { emPreparo = contK.preparo; prontos = contK.prontos; }
     var ativos = emPreparo + prontos > 0;
     var estadoTxt, ruim = false;
     if (statusConexao !== 'conectado') { estadoTxt = statusConexao; ruim = true; }
@@ -819,7 +1088,7 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
       resumoGer = ' &nbsp; <small style="color:#9a8a3a">🛵 iFood ' + nIf + ' · 🏍️ própria ' + nPr + (nSite ? ' · 🌐 site ' + nSite : '') + ' · Sob Demanda: ' + nCot + ' cotada(s)' + (nInd ? ', ' + nInd + ' indisponível' : '') + (nPed ? ', ' + nPed + ' solicitada(s)' : '') + (nCot ? ' (R$ ' + somaSd.toFixed(2).replace('.', ',') + ')' : '') + '</small>';
     }
     var h = '<span><b class="relogio">' + hora + '</b><span class="qualTela">' + (TELA_GER ? '📊 KDS GERÊNCIA' : (TELA_ENT ? '🛵 ENTREGADORES' : '🍳 KDS')) + '</span>' + resumoGer +
-            ((TELA_ENT || TELA_GER) ? '' : '<span class="altKds" title="toque para alternar"><span class="op' + (fk === 'almoco' ? ' on' : '') + '">🍛 ALMOÇO' + (fk !== 'almoco' && contarModoKds('almoco') ? ' <i>' + contarModoKds('almoco') + '</i>' : '') + '</span><span class="op' + (fk === 'pizza' ? ' on' : '') + '">🍕 PIZZA' + (fk !== 'pizza' && contarModoKds('pizza') ? ' <i>' + contarModoKds('pizza') + '</i>' : '') + '</span></span>') + ' &nbsp; 🔥 ' + emPreparo + ' em preparo &nbsp; ✅ ' + prontos + ' prontos' +
+            ((TELA_ENT || TELA_GER) ? '' : '<span class="altKds" title="toque para alternar"><span class="op' + (fk === 'almoco' ? ' on' : '') + '">🍛 ALMOÇO' + (fk !== 'almoco' && contarModoKds('almoco') ? ' <i>' + contarModoKds('almoco') + '</i>' : '') + '</span><span class="op' + (fk === 'pizza' ? ' on' : '') + '">🍕 PIZZA' + (fk !== 'pizza' && contarModoKds('pizza') ? ' <i>' + contarModoKds('pizza') + '</i>' : '') + '</span></span>') + (KDS ? kdsAbas(contK) : ' &nbsp; 🔥 ' + emPreparo + ' em preparo &nbsp; ✅ ' + prontos + ' prontos') +
             (TELA_GER ? '' : ((TELA_ENT || (!estado.dia && estado.so !== 0)) ? ' &nbsp; <small style="color:#788">só entrega iFood</small>' : (estado.dia ? ' &nbsp; <small style="color:#788">DIA: todos os pedidos</small>' : ''))) +
             (TELA_ENT ? ' &nbsp; <small style="color:#566">tela ' + window.innerWidth + '×' + window.innerHeight + '</small>' : '') + '</span>' +
             (TELA_ENT ? '<span class="som' + (somLiberado ? '' : ' off') + '">' + (vozTV ? '🗣️ voz: ' + esc(String(vozTV.name || 'pt').slice(0, 18)) : (somLiberado ? '🔊 sem voz em português na TV: toca sirene' : '🔇 toque na tela para ligar o som')) + '</span>' : '') +   // 25.6/25.7
@@ -903,14 +1172,19 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
 
   function desenhar() {
     if (!sala) return;
+    if (kdsArrasto && kdsArrasto.ativo) { try { desenharCabecalho(); } catch (eK) {} return; }   // 29.3: com um cartao na mao a lista nao e redesenhada
+    if (KDS) kdsLimparProntos();
     var lista = listaVisivel();
     var html = '';
-    if (!lista.length) html += '<div class="vazio">Nenhum pedido no quadro.<br><small>Sala: ' + esc(sala) + '</small></div>';
+    if (!lista.length) html += '<div class="vazio">' + ((KDS && buscaKds) ? 'Nenhum pedido com o número ' + esc(buscaKds) + '.<br><small>A busca olha os pedidos das últimas 8 horas.</small>'
+      : ((KDS && visaoKds === 'prontos') ? 'Nenhum pedido pronto.<br><small>Na tela de PREPARO, segure um pedido e arraste para o lado para trazê-lo para cá.</small>'
+      : 'Nenhum pedido no quadro.<br><small>Sala: ' + esc(sala) + '</small>')) + '</div>';
     var nCol = (estado.col >= 1 && estado.col <= 4) ? estado.col : 3;
     // Tela de Entregadores: colunas pela LARGURA da tela, nao pela opcao do PC (3 a partir de 1560px)
-    // 23.7: DIA = tela dividida (iFood 2 colunas | rotas da Saipos); rotas de ate 10 min atras valem
+    // 23.7: tela dividida (iFood 2 colunas | rotas da Saipos); rotas de ate 10 min atras valem
+    // 29.1: de DIA e de NOITE — vale enquanto o Gestor estiver mandando as rotas (antes so com o DIA ligado)
     var agoraR = agoraPC();
-    var rotasVivas = (TELA_ENT && estado.dia && estado.rotas && agoraR - (estado.rotas.ts || 0) < 600000) ? (estado.rotas.lista || []) : null;
+    var rotasVivas = (TELA_ENT && estado.rotas && agoraR - (estado.rotas.ts || 0) < 600000) ? (estado.rotas.lista || []) : null;
     var dividida = TELA_ENT && !!rotasVivas, rotas1Col = false;
     if (TELA_ENT) {
       // 23.2: SEMPRE 4 colunas (a partir de 1150px); os tamanhos acompanham a largura da tela
@@ -941,14 +1215,17 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
       var tags = (r.cw ? '<i class="tag cw">SITE</i>' : '') + (r.tb ? '<i class="tag tb">⚡TURBO</i>' : '') + (r.rp ? '<i class="tag rp">🚀 RÁPIDA</i>' : '') +
                  (g ? '<i class="tag ag">AGENDADO' + (TELA_ENT ? '' : ' PARA ' + esc(horaDoTs(Number(r.ap) || g))) + '</i>' : '') + (r.md === 'retirada' ? '<i class="tag ret">RETIRADA</i>' : '');
       var aberta = !!abertos[r.n];
+      // 29.3: na busca nada fica apagado e quem ja saiu do quadro aparece como SAIU; arrastado aqui = PRONTO tracejado
+      var buscandoK = KDS && !!buscaKds, locK = KDS && r.e === 'preparo' && kdsArrastado(r);
+      var eMostra = (buscandoK && r.z && (r.e === 'preparo' || r.e === 'pronto')) ? 'rota' : r.e;
       var gAttr = (TELA_ENT && r.gr) ? ' data-g="' + esc(r.gr) + '"' : '';
       var ngAttr = (TELA_ENT && estado.ngAvisados[r.n]) ? ' data-neg="' + estado.ngAvisados[r.n] + '"' : '';   // 25.6
-      html += '<div class="linha' + (fora || r.z ? ' sumiu' : '') + (aberta ? ' aberta' : '') + '" data-n="' + esc(r.n) + '"' + gAttr + ngAttr + '>' +
+      html += '<div class="linha' + ((fora || r.z) && !buscandoK ? ' sumiu' : '') + (aberta ? ' aberta' : '') + '" data-n="' + esc(r.n) + '"' + gAttr + ngAttr + '>' +
               '<div class="num' + (!TELA_ENT && r.sc ? ' super' : '') + '">' + esc(r.d || r.n) + (!TELA_ENT && r.sc ? '<i class="sc" title="Super Cliente">⭐</i>' : '') + '</div>' +   // 27.5: Super Cliente (KDS e Gerencia)
               '<div class="loja">' + (logo ? '<img src="' + esc(logo) + '" alt="">' : '<div class="sem">' + esc(iniciais) + '</div>') +
               '<div class="tx"><span>' + esc(r.l || '') + '</span>' + ((tags || capacete) ? '<div class="tg">' + capacete + tags + '</div>' : '') + '</div></div>' +
-              '<div class="tm" data-ini="' + iniT + '" data-fim="' + (r.v && r.f ? r.f : 0) + '" data-meta="' + metaDe(r, iniT) + '" data-ag="' + (r.e === 'preparo' ? g : 0) + '" data-parado="' + ((r.e !== 'preparo' && !(r.v && r.f)) ? 1 : 0) + '"></div>' +
-              '<div class="bt ' + classe(r.e) + '">' + rotulo(r.e) + '</div>' +
+              '<div class="tm" data-ini="' + iniT + '" data-fim="' + (r.v && r.f ? r.f : ((locK && r.v) ? kdsProntos[r.n] : 0)) + '" data-meta="' + metaDe(r, iniT) + '" data-ag="' + (r.e === 'preparo' ? g : 0) + '" data-parado="' + ((r.e !== 'preparo' && !(r.v && r.f)) ? 1 : 0) + '"></div>' +
+              '<div class="bt ' + (locK ? 'pronto loc' : classe(eMostra)) + '"' + (locK ? ' title="separado aqui no KDS; no Gestor do iFood ainda está em preparo"' : '') + '>' + (locK ? 'PRONTO' : rotulo(eMostra)) + '</div>' +
               (TELA_GER ? htmlGer(r, agoraR) : '') +   // 26.4
               ((!TELA_ENT && r.it && r.it.length) ? htmlItens(r.it) : '') + '</div>';
     });
@@ -958,7 +1235,16 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     if (!corpo.__toque) {
       corpo.__toque = 1;
       elTela.addEventListener('click', function (ev) {   // 26.0: botao Almoco/Pizza (o cabecalho e redesenhado, por isso o ouvinte fica na tela)
-        try { var t = ev.target; while (t && t !== elTela) { if (t.classList && t.classList.contains('altKds')) { alternarFiltroKds(); return; } t = t.parentNode; } } catch (e) {}
+        try {
+          var t = ev.target;
+          while (t && t !== elTela) {
+            if (t.classList && t.classList.contains('altKds')) { alternarFiltroKds(); return; }
+            // 29.3: abas PREPARO / PRONTOS e o botao da busca
+            if (KDS && t.classList && t.classList.contains('op') && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('visKds')) { kdsMexeuEm = Date.now(); kdsVer(t.getAttribute('data-v')); return; }
+            if (KDS && t.classList && t.classList.contains('btBusca')) { kdsMexeuEm = Date.now(); if (buscaKds || tecladoKds) kdsTecla('fe'); else { kdsTeclado(true); kdsRedesenhar(); } return; }
+            t = t.parentNode;
+          }
+        } catch (e) {}
       });
       corpo.addEventListener('click', function (ev) {
         return;   // os itens ficam sempre a vista
@@ -975,6 +1261,7 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     }
     desenharCabecalho();
     atualizarTimers();
+    if (KDS) kdsVisor();
   }
   function atualizarTimers() {
     var ag = agoraPC();
@@ -1051,7 +1338,12 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
   elTela.querySelector('.salaTxt').textContent = 'sala: ' + sala;
   if (TELA_GER) { document.body.className = 'ger'; try { document.title = '📊 KDS Gerência'; } catch (e) {} }
   else if (TELA_ENT) { document.body.className = 'ent'; try { document.title = '🛵 Tela de Entregadores'; } catch (e) {} }
-  else { try { document.title = '🍳 KDS'; } catch (e) {} }
+  else {
+    try { document.title = '🍳 KDS'; } catch (e) {}
+    document.body.className = 'kds';   // 29.3
+    try { var rdK = elTela.querySelector('.rodape span'); if (rdK) rdK.textContent += ' Segure um pedido e arraste para o lado para mandá-lo para PRONTOS; 🔎 busca pelo número.'; } catch (e) {}
+    kdsLigarToque();
+  }
   desenhar();
   SERVIDORES.forEach(conectar);
 
@@ -1120,7 +1412,8 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
   setInterval(desenhar, 5000);
   pedirTelaAcesa();
   // expoe para testes
-  window.__painel = { aplicar: aplicar, estado: estado, textoTimer: textoTimer, desenhar: desenhar };
+  window.__painel = { aplicar: aplicar, estado: estado, textoTimer: textoTimer, desenhar: desenhar,
+    kds: function () { return { visao: visaoKds, busca: buscaKds, teclado: tecladoKds, prontos: kdsProntos, arrastando: !!kdsArrasto }; }, kdsVer: kdsVer, kdsTecla: kdsTecla };
 })();
 </script>
 </body>
