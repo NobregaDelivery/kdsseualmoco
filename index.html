@@ -85,6 +85,14 @@ body.ger .lista{column-count:2}
 .cab .visKds .op.chama{animation:kdsChama 1s steps(1,end) infinite}
 .cab .btBusca{display:inline-block;margin-left:2px;padding:4px 12px;border:1px solid #555;border-radius:8px;background:#161616;color:#ddd;font-size:14px;font-weight:bold;cursor:pointer;vertical-align:middle;white-space:nowrap}
 .cab .btBusca.on{background:#3a7bd5;border-color:#3a7bd5;color:#fff}
+/* 29.4: motoboys na loja — a moto de entrega com o numero ao lado (quem conta e o Escravo 31.6). Nao aumenta a altura do cabecalho */
+.cab .motoLoja{position:relative;display:inline-flex;align-items:center;gap:6px;margin:-4px 0 -4px 8px;padding:0 9px;border:1px solid #555;border-radius:8px;background:#161616;color:#ffd400;vertical-align:middle;white-space:nowrap;line-height:26px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cab .motoLoja svg{width:34px;height:26px;display:block;flex:none}
+.cab .motoLoja b{color:#fff;line-height:26px}
+/* o detalhe (toque no botao) abre POR CIMA da tela, logo abaixo do botao: nao empurra nada */
+.cab .motoLoja small{position:absolute;top:100%;left:0;margin-top:5px;z-index:3;padding:3px 10px;border:1px solid #555;border-radius:8px;background:#161616;color:#bba35a;font-size:14px;font-weight:normal;line-height:20px;box-shadow:0 6px 18px rgba(0,0,0,.8)}
+/* tela estreita: se o botao fosse derrubar o cabecalho para duas linhas, o texto pequeno do modo cede o lugar */
+.cab.semFolga > span:first-child > small[style*="#788"],.cab.semFolga > span:first-child > small[style*="#566"]{display:none}
 body.kds .linha{touch-action:pan-y;position:relative}
 .linha.pegou{z-index:3;border-color:#ffd400;box-shadow:0 8px 26px rgba(0,0,0,.85);cursor:grabbing}
 .linha.pegou::after{content:attr(data-dica);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:#bbb;border:1px solid #555;border-radius:8px;padding:6px 14px;font-size:17px;font-weight:bold;white-space:nowrap;pointer-events:none}
@@ -253,12 +261,12 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
   // ESTADO: os pedidos que o PC mandou (guardado tambem no tablet,
   // para uma recarga nao zerar a tela)
   // ---------------------------------------------------------------
-  var estado = { pedidos: {}, so: 1, col: 3, ultimoPC: 0, vistos: {}, rotas: null, ngAvisados: {}, ger: {} };   // 26.4: ger = dados do KDS Gerencia por pedido   // 25.6: ngAvisados = negociacoes ja avisadas nesta tela
+  var estado = { pedidos: {}, so: 1, col: 3, ultimoPC: 0, vistos: {}, rotas: null, ngAvisados: {}, ger: {}, moto: null };   // 26.4: ger = dados do KDS Gerencia por pedido   // 25.6: ngAvisados = negociacoes ja avisadas nesta tela
   var rotasNomeEm = {};   // 23.7: rota -> quando o nome do entregador apareceu (some 30 s depois)
   var CAPACETE_SVG = '<svg viewBox="0 4.5 32 24.5" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="23" r="4.3"/><circle cx="25" cy="23" r="4.3"/><path d="M7.5 23h10l4.5-12h4"/><path d="M22 11l3 12"/><path d="M4.5 18h9"/></g><rect x="2" y="6.5" width="11" height="9" rx="1.6" fill="currentColor"/></svg>';   // 24.7: moto de entrega com bau (escolha do Breno)   // 24.7: entregador chegou na loja
   try {
     var salvo = JSON.parse(lsGet(LS_ESTADO) || 'null');
-    if (salvo && salvo.sala === sala && salvo.pedidos) { estado.pedidos = salvo.pedidos; estado.so = salvo.so; estado.col = salvo.col; estado.dia = salvo.dia ? 1 : 0; estado.ultimoPC = salvo.ultimoPC || 0; estado.desvioSalvo = salvo.desvio || 0; estado.rotas = salvo.rotas || null; estado.ngAvisados = salvo.ngAvisados || {}; estado.ger = salvo.ger || {}; }
+    if (salvo && salvo.sala === sala && salvo.pedidos) { estado.pedidos = salvo.pedidos; estado.so = salvo.so; estado.col = salvo.col; estado.dia = salvo.dia ? 1 : 0; estado.ultimoPC = salvo.ultimoPC || 0; estado.desvioSalvo = salvo.desvio || 0; estado.rotas = salvo.rotas || null; estado.ngAvisados = salvo.ngAvisados || {}; estado.ger = salvo.ger || {}; estado.moto = (salvo.moto && salvo.moto.ts) ? salvo.moto : null; }
   } catch (e) {}
   var salvarPendente = false;
   function salvarEstado() {
@@ -266,7 +274,7 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     salvarPendente = true;
     setTimeout(function () {
       salvarPendente = false;
-      lsSet(LS_ESTADO, JSON.stringify({ sala: sala, pedidos: estado.pedidos, so: estado.so, col: estado.col, dia: estado.dia ? 1 : 0, ultimoPC: estado.ultimoPC, desvio: desvio, rotas: estado.rotas, ngAvisados: estado.ngAvisados, ger: estado.ger }));
+      lsSet(LS_ESTADO, JSON.stringify({ sala: sala, pedidos: estado.pedidos, so: estado.so, col: estado.col, dia: estado.dia ? 1 : 0, ultimoPC: estado.ultimoPC, desvio: desvio, rotas: estado.rotas, ngAvisados: estado.ngAvisados, ger: estado.ger, moto: estado.moto }));
     }, 1500);
   }
 
@@ -326,8 +334,27 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
     salvarEstado();
     desenhar();
   }
+  // 29.4: MOTOBOYS NA LOJA — {t:'moto', id, ts, n, tot}: n = quantos estao na loja (GPS do app Saipos Entregador,
+  // contado pelo Escravo 31.6), tot = quantos estao com o GPS ligado; n = -1 = o PC ficou sem a leitura (o botao some)
+  var motoAbertoAte = 0;
+  function aplicarMoto(msg) {
+    if (msg.id) { if (estado.vistos[msg.id]) return; estado.vistos[msg.id] = 1; }
+    if (!msg.ts || (estado.moto && (estado.moto.ts || 0) > msg.ts)) return;   // ja tenho uma mais nova
+    var nM = Number(msg.n);
+    estado.moto = { ts: msg.ts, n: isFinite(nM) ? Math.round(nM) : -1, tot: Math.max(0, Math.round(Number(msg.tot)) || 0) };
+    salvarEstado();
+    try { desenharCabecalho(); } catch (e) {}
+  }
+  function htmlMoto() {
+    var m = estado.moto;
+    if (!m || !(m.n >= 0) || agoraPC() - m.ts > 600000) return '';   // 10 min sem noticia (2 sinais de vida perdidos): some, em vez de ficar com um numero velho
+    var aberto = Date.now() < motoAbertoAte;
+    return '<span class="motoLoja" title="motoboys na loja agora (GPS do app Saipos Entregador)">' + CAPACETE_SVG + '<b>' + m.n + '</b>' +
+           (aberto ? '<small>' + m.n + ' na loja · ' + m.tot + ' com o GPS ligado · lido às ' + horaDoTs(m.ts + desvio) + '</small>' : '') + '</span>';
+  }
   function aplicar(msg, tempoServidorSeg) {
     if (msg && msg.t === 'ger') return aplicarGer(msg);
+    if (msg && msg.t === 'moto') return aplicarMoto(msg);   // 29.4
     if (msg && msg.t === 'rotas') { if (msg.id) { if (estado.vistos[msg.id]) return; estado.vistos[msg.id] = 1; } return aplicarRotas(msg); }
     if (!msg || msg.t !== 'noite') return;
     if (msg.id) { if (estado.vistos[msg.id]) return; estado.vistos[msg.id] = 1; }
@@ -1087,13 +1114,19 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
       lista.forEach(function (r) { var g = estado.ger[r.n]; if (r.cw) nSite++; else if (g && g.ep === 'MERCHANT') nPr++; else nIf++; if (g && (g.sp || (g.sd && g.sd.err === 2))) nPed++; else if (g && g.sd) { if (g.sd.err) nInd++; else { nCot++; somaSd += g.sd.v || 0; } } });
       resumoGer = ' &nbsp; <small style="color:#9a8a3a">🛵 iFood ' + nIf + ' · 🏍️ própria ' + nPr + (nSite ? ' · 🌐 site ' + nSite : '') + ' · Sob Demanda: ' + nCot + ' cotada(s)' + (nInd ? ', ' + nInd + ' indisponível' : '') + (nPed ? ', ' + nPed + ' solicitada(s)' : '') + (nCot ? ' (R$ ' + somaSd.toFixed(2).replace('.', ',') + ')' : '') + '</small>';
     }
-    var h = '<span><b class="relogio">' + hora + '</b><span class="qualTela">' + (TELA_GER ? '📊 KDS GERÊNCIA' : (TELA_ENT ? '🛵 ENTREGADORES' : '🍳 KDS')) + '</span>' + resumoGer +
+    var h = '<span><b class="relogio">' + hora + '</b><span class="qualTela">' + (TELA_GER ? '📊 KDS GERÊNCIA' : (TELA_ENT ? '🛵 ENTREGADORES' : '🍳 KDS')) + '</span>' + htmlMoto() + resumoGer +   // 29.4: motoboys na loja
             ((TELA_ENT || TELA_GER) ? '' : '<span class="altKds" title="toque para alternar"><span class="op' + (fk === 'almoco' ? ' on' : '') + '">🍛 ALMOÇO' + (fk !== 'almoco' && contarModoKds('almoco') ? ' <i>' + contarModoKds('almoco') + '</i>' : '') + '</span><span class="op' + (fk === 'pizza' ? ' on' : '') + '">🍕 PIZZA' + (fk !== 'pizza' && contarModoKds('pizza') ? ' <i>' + contarModoKds('pizza') + '</i>' : '') + '</span></span>') + (KDS ? kdsAbas(contK) : ' &nbsp; 🔥 ' + emPreparo + ' em preparo &nbsp; ✅ ' + prontos + ' prontos') +
             (TELA_GER ? '' : ((TELA_ENT || (!estado.dia && estado.so !== 0)) ? ' &nbsp; <small style="color:#788">só entrega iFood</small>' : (estado.dia ? ' &nbsp; <small style="color:#788">DIA: todos os pedidos</small>' : ''))) +
             (TELA_ENT ? ' &nbsp; <small style="color:#566">tela ' + window.innerWidth + '×' + window.innerHeight + '</small>' : '') + '</span>' +
             (TELA_ENT ? '<span class="som' + (somLiberado ? '' : ' off') + '">' + (vozTV ? '🗣️ voz: ' + esc(String(vozTV.name || 'pt').slice(0, 18)) : (somLiberado ? '🔊 sem voz em português na TV: toca sirene' : '🔇 toque na tela para ligar o som')) + '</span>' : '') +   // 25.6/25.7
             '<span class="estado' + (ruim ? ' ruim' : '') + '">' + esc(estadoTxt) + '</span>';
     if (cab.innerHTML !== h) cab.innerHTML = h;
+    // 29.4: com o botao da moto, se o cabecalho passar para duas linhas (tela estreita), o texto pequeno do modo
+    // ("DIA: todos os pedidos" / "só entrega iFood" / "tela LxA") cede o lugar; sem o botao, tudo como antes
+    try {
+      if (cab.classList.contains('semFolga')) cab.classList.remove('semFolga');
+      if (cab.querySelector('.motoLoja') && cab.firstElementChild && cab.firstElementChild.getBoundingClientRect().height > 44) cab.classList.add('semFolga');
+    } catch (eF) {}
   }
   // 23.2: CSS da Tela de Entregadores em proporcao a largura da tela.
   // Em 1920px f = 1 (igual a simulacao aprovada); em 1280px f = 0,66.
@@ -1239,6 +1272,7 @@ var LOGOS_IFOOD={"Feijoada e Fava Manaíra": "logosgde/0045c635-2bee-4f6c-b041-0
           var t = ev.target;
           while (t && t !== elTela) {
             if (t.classList && t.classList.contains('altKds')) { alternarFiltroKds(); return; }
+            if (t.classList && t.classList.contains('motoLoja')) { motoAbertoAte = Date.now() < motoAbertoAte ? 0 : Date.now() + 8000; desenharCabecalho(); return; }   // 29.4
             // 29.3: abas PREPARO / PRONTOS e o botao da busca
             if (KDS && t.classList && t.classList.contains('op') && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('visKds')) { kdsMexeuEm = Date.now(); kdsVer(t.getAttribute('data-v')); return; }
             if (KDS && t.classList && t.classList.contains('btBusca')) { kdsMexeuEm = Date.now(); if (buscaKds || tecladoKds) kdsTecla('fe'); else { kdsTeclado(true); kdsRedesenhar(); } return; }
